@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>livescribe</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/><key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>CFBundleIdentifier</key><string>ai.claude.livescribe</string>
+<key>CFBundleName</key><string>livescribe</string>
+<key>NSMicrophoneUsageDescription</key><string>Live Scribe records the conversation so Claude can follow it.</string>
+<key>NSAudioCaptureUsageDescription</key><string>Live Scribe includes the call audio (Zoom, Lark) so remote speakers are transcribed too.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Live Scribe transcribes the conversation on this Mac.</string>
+</dict></plist>
