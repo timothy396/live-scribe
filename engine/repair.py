@@ -29,7 +29,7 @@ def hearings(final,live,whisper):
         e=json.loads(l)
         if e.get('type')=='line':
             for k in('text','first','hk','hk2','tw'):
-                if e.get(k): H.append((e['start'],e['end'],k,e[k].strip()))
+                if e.get(k): H.append((e['start'],e['end'],'qwen' if k=='text' and e.get('main')=='qwen' else k,e[k].strip()))
     if live:
         L=turns(live)
         for i,x in enumerate(L): H.append((max(0,x['t']-size(x['text'])/5),x['t'],'live',x['text']))      # a live line is stamped when it ends
@@ -99,7 +99,7 @@ def vanished(P,R,known):
     # (Chinese was tried too: most hits were pieces of ordinary phrases, so it is left to the reader.)
     out=[]; H=P['hearings']
     if not H or len(H[0])<4: return out
-    f=lambda t:re.sub(r'[^\u3400-\u9fffA-Za-z0-9]','',t).lower(); fam={'hk':'a','hk2':'a','text':'a','tw':'t','first':'s','live':'v','whisper':'w'}
+    f=lambda t:re.sub(r'[^\u3400-\u9fffA-Za-z0-9]','',t).lower(); fam={'hk':'a','hk2':'a','text':'a','tw':'t','first':'s','live':'v','whisper':'w','qwen':'q'}
     for i,x in enumerate(R):
         b=R[i+1]['t'] if i+1<len(R) else x['t']+30; b=min(max(b,x['t']+4),x['t']+75); E={}
         for h0,h1,w,k in H:

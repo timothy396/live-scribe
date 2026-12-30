@@ -72,6 +72,7 @@ def marks(base,alt,terms,only_numbers=False,least=5):
         if k=='=' or a1<=a0: continue
         A=alt[ai[a0]:ai[a1-1]+1]; B=base[bi[b0]:bi[b1-1]+1] if b1>b0 else ''
         at=bi[b1-1]+1 if b1 else 0
+        if norm(A)[0]=='八' and norm(B)[0]=='百': continue      # the older engines often hear 百 (hundred) as 八 (eight)
         # a number cut in two by the comparison: look a little wider on both sides
         wide=lambda t,i,p,q: t[i[max(0,p-3)]:i[min(len(i),q+3)-1]+1] if i else ''
         na,nb=values(wide(alt,ai,a0,a1)),values(wide(base,bi,b0,b1))

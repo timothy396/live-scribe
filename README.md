@@ -10,13 +10,15 @@ Paste this to your AI:
 
 > Clone https://github.com/timothy396/live-scribe into your skills folder, read SKILL.md, and set it up for me.
 
-For Claude Code, that folder is `~/.claude/skills/live-scribe`. Setup explains what it installs and asks before it starts. It downloads about 1 GB of speech models, then tests itself.
+For Claude Code, that folder is `~/.claude/skills/live-scribe`. Setup explains what it installs and asks before it starts. It downloads about 3.5 GB, then tests itself.
+
+To update: ask your AI to pull the newest files and run the setup again. Your voices, words and recordings are kept.
 
 Then say "record this meeting", and "stop" when it ends.
 
 ## You need
 
-- A Mac with an Apple chip. macOS 26 or later is best: older versions lack Apple's newer speech models, so transcripts are less accurate.
+- A Mac with an Apple chip and 16 GB of memory or more (it works with 8 GB, but less accurately). macOS 26 or later is best: older versions lack Apple's newer speech models, so transcripts are less accurate.
 - [Homebrew](https://brew.sh) and Apple's command line tools (`xcode-select --install`).
 - Cantonese and English turned on in System Settings > Keyboard > Dictation.
 
@@ -32,7 +34,7 @@ Recordings and speech recognition stay on your Mac once setup shows live caption
 
 ## Built with
 
-[FluidAudio](https://github.com/FluidInference/FluidAudio) (speaker separation and SenseVoice), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), and Apple's speech recognition. Their licences are in `licences/`.
+[FluidAudio](https://github.com/FluidInference/FluidAudio) (speaker separation and SenseVoice), [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR) through [mlx-qwen3-asr](https://github.com/moona3k/mlx-qwen3-asr) (the main listener, downloaded at setup, Apache 2.0), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), and Apple's speech recognition. Their licences are in `licences/`.
 
 ## Licence
 

@@ -54,17 +54,22 @@ case "${1:-}" in
   work)
     pick "$2"; LV="$TR/$N live captions.txt"; CK="$TR/$N checked.txt"; J="$WK/$N final.jsonl"
     if [ -f "$WK/$N.jsonl" ]; then lines "$WK/$N.jsonl" offset >"$LV"; else : >"$LV"; fi
-    echo "1 of 3  rebuilding the transcript from the recording"
+    echo "1 of 4  rebuilding the transcript from the recording"
     "$T/core/livescribe" --final "$AU/$N" >"$J" 2>"$WK/$N.err"
     grep -o 'final pass:[^"]*' "$J" | sed 's/^/WARNING /'
     if ! grep -q '"type":"done"' "$J"; then echo "FAILED: the recording could not be rebuilt. The live captions are here: $LV"; exit 1; fi
     if ! grep -q '"type":"line"' "$J"; then echo "FAILED: no speech was found in the recording. Live captions: $LV"; exit 1; fi
-    echo "2 of 3  second listener"; W=()
+    echo "2 of 4  main listener: each turn is heard again"
+    if [ -x "$T/listener/python/bin/python" ] && [ -f "$T/listener/model/weights.safetensors" ]; then
+      SEC=$(( $(stat -f %z "$AU/$N-room.wav") / 32000 ))
+      /usr/bin/perl -e 'alarm shift; exec @ARGV' $((900 + SEC)) "$T/listener/python/bin/python" -I "$T/listen.py" "$J" --room "$AU/$N-room.wav" --call "$AU/$N-call.wav" --model "$T/listener/model" --out "$J" >"$WK/$N listen.log" 2>>"$WK/$N.err" || echo "WARNING the main listener failed, so the wording is less accurate"
+    else echo "WARNING the main listener is not installed, or its drive is not connected, so the wording is less accurate"; fi
+    echo "3 of 4  second listener"; W=()
     if [ -x "$WB" ] && [ -f "$WM" ]; then
       SEC=$(( $(stat -f %z "$AU/$N-room.wav") / 32000 ))
       if /usr/bin/perl -e 'alarm shift; exec @ARGV' $((300 + SEC / 2)) /usr/bin/nice -n 10 "$WB" -m "$WM" -l zh -bs 1 -bo 1 -mc 0 -t 4 -np -oj -of "$WK/$N whisper" "$AU/$N-room.wav" >/dev/null 2>&1; then W=(--whisper "$WK/$N whisper.json"); else echo "WARNING the second listener failed; numbers are less certain"; fi
     else echo "WARNING the second listener is not installed; numbers are less certain"; fi
-    echo "3 of 3  comparing what each engine heard"
+    echo "4 of 4  comparing what each engine heard"
     if ! /usr/bin/python3 -I "$T/crosscheck.py" "$J" --live "$LV" ${W[@]+"${W[@]}"} --terms "$T/vocabulary.json" --out "$CK"; then
       echo "WARNING the comparison failed, so this transcript may have holes"
       /usr/bin/python3 -I - "$J" >"$CK" <<'PY'
