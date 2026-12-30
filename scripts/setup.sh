@@ -31,7 +31,7 @@ work() {
   # keep an app that is already in place: replacing it makes macOS ask for the microphone again
   codesign --verify "$T/LiveScribe.app" 2>/dev/null || { rm -rf "$T/LiveScribe.app"; cp -R "$SK/engine/LiveScribe.app" "$T/"; }
   cmp -s "$SK/engine/core/livescribe" "$T/core/livescribe" || { cp "$SK/engine/core/livescribe" "$T/core/new" && mv "$T/core/new" "$T/core/livescribe"; }
-  cp "$SK/engine/prepare" "$SK/engine/crosscheck.py" "$T/"
+  cp "$SK/engine/prepare" "$SK/engine/crosscheck.py" "$SK/engine/repair.py" "$T/"
   [ -e "$T/vocabulary.json" ] || cp "$SK/engine/vocabulary.json" "$T/"
   xattr -dr com.apple.quarantine "$T/LiveScribe.app" "$T/core/livescribe" "$T/prepare" 2>/dev/null
   chmod +x "$T/core/livescribe" "$T/prepare" "$T/LiveScribe.app/Contents/MacOS/livescribe"

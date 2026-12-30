@@ -1,6 +1,6 @@
 #!/bin/bash
 # Live Scribe.  start [auto|zh-HK|en-US] [--call] | status | recent [n] | watch [seconds] | stop
-#               finish [name] | progress [name] | name <S1> "<Name>" [recording] | list
+#               finish [name] | progress [name] | check [name] | name <S1> "<Name>" [recording] | list
 set -u
 T="$HOME/.claude/tools/livescribe"; D="$HOME/Live Scribe"; TR="$D/Transcripts"; AU="$D/Recordings"; WK="$D/.work"
 APP="$T/LiveScribe.app"; TAG=livescribe-skill-rec; CUR="$WK/current"
@@ -82,6 +82,8 @@ for r in open(sys.argv[1]):
     if e.get('type')=='name': n[e['speaker']]=e['name']
 if n: print('Voices recognised: '+', '.join('%s = %s'%x for x in n.items()))
 PY
+    PT="$WK/$N parts"; PN=$(/usr/bin/python3 -I "$T/repair.py" packet "$CK" --final "$J" --live "$LV" ${W[@]+"${W[@]}"} --out "$PT" | sed -n 's/.*"parts": \([0-9]*\).*/\1/p')
+    [ -n "$PN" ] && echo "Repair parts: $PN, in $PT" || echo "WARNING the repair parts could not be made; repair from the checked transcript with the live captions beside it"
     echo "FINISHED"; echo "Checked transcript: $CK"; echo "Live captions: $LV"; echo "Now follow references/write-up.md" ;;
   progress)
     pick "${2:-}"; cat "$WK/$N.log" 2>/dev/null || { echo "not started. Use: finish"; exit 1; }
@@ -100,6 +102,9 @@ s=re.sub(r'[^a-z0-9\u4e00-\u9fff]+','-',n.lower()).strip('-') or 'voice-%d'%time
 json.dump({'name':n,'embedding':j['embedding'],'saved':time.strftime('%Y-%m-%dT%H:%M:%S'),'from':m},open(f'{d}/{s}.json','w'),ensure_ascii=False); print(f'{n} will be recognised in later meetings')
 PY
     ;;
+  check)
+    pick "${2:-}"; [ -f "$TR/$N transcript.md" ] || { echo "error: write \"$TR/$N transcript.md\" first"; exit 1; }
+    /usr/bin/python3 -I "$T/repair.py" check "$WK/$N parts" "$TR/$N transcript.md" --terms "$T/vocabulary.json" --known "$WK/$N context.md" ;;
   list) ls -1t "$AU" | sed -n 's/-room\.wav$//p' ;;
   *) sed -n 2,3p "$0"; exit 1 ;;
 esac
