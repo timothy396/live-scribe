@@ -32,4 +32,8 @@ Recordings and speech recognition stay on your Mac once setup shows live caption
 
 ## Built with
 
-[FluidAudio](https://github.com/FluidInference/FluidAudio) (speaker separation and SenseVoice), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), and Apple's speech recognition. Licences are in `licences/`.
+[FluidAudio](https://github.com/FluidInference/FluidAudio) (speaker separation and SenseVoice), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), and Apple's speech recognition. Their licences are in `licences/`.
+
+## Licence
+
+[MIT](LICENSE): use it, change it and share it, with no warranty. The parts listed above and the speech models keep their own licences.
