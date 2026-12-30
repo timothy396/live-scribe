@@ -1,6 +1,6 @@
 #!/bin/bash
 # Live Scribe.  start [auto|zh-HK|en-US] [--call] | status | recent [n] | watch [seconds] | stop
-#               finish [name] | progress [name] | check [name] | name <S1> "<Name>" [recording] | list
+#               finish [name] | progress [name] | check [name] | name <S1> "<Name>" [recording] | correct … | corrections | list
 set -u
 T="$HOME/.claude/tools/livescribe"; D="$HOME/Live Scribe"; TR="$D/Transcripts"; AU="$D/Recordings"; WK="$D/.work"
 APP="$T/LiveScribe.app"; TAG=livescribe-skill-rec; CUR="$WK/current"
@@ -105,6 +105,8 @@ PY
   check)
     pick "${2:-}"; [ -f "$TR/$N transcript.md" ] || { echo "error: write \"$TR/$N transcript.md\" first"; exit 1; }
     /usr/bin/python3 -I "$T/repair.py" check "$WK/$N parts" "$TR/$N transcript.md" --terms "$T/vocabulary.json" --known "$WK/$N context.md" ;;
+  correct) shift; /usr/bin/python3 -I "$T/corrections.py" add "$@" ;;
+  corrections) /usr/bin/python3 -I "$T/corrections.py" report ;;
   list) ls -1t "$AU" | sed -n 's/-room\.wav$//p' ;;
   *) sed -n 2,3p "$0"; exit 1 ;;
 esac

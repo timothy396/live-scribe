@@ -437,6 +437,69 @@ final class Channel {
 /// re-transcribed every ~1.2 s for live words.
 struct Heard { let text: String; let language: String? }
 
+/// Quiet voices. A meeting room hums (air conditioning, mostly under 100 Hz) and people sit at different
+/// distances, so on this kind of recording speech sits near -40 dBFS, close to the room noise.
+enum Quiet {
+  /// Second-order high-pass at 100 Hz, for sound arriving in pieces: keeps its state between calls.
+  struct HighPass {
+    var x1: Float = 0, x2: Float = 0, y1: Float = 0, y2: Float = 0
+    static let c: (Float, Float, Float, Float, Float) = {
+      let w = 2 * Double.pi * 100 / 16_000, al = sin(w) / (2 * 0.70710678), k = cos(w), a0 = 1 + al
+      return (Float((1 + k) / 2 / a0), Float(-(1 + k) / a0), Float((1 + k) / 2 / a0), Float(-2 * k / a0), Float((1 - al) / a0))
+    }()
+    mutating func run(_ x: [Float]) -> [Float] {
+      let (b0, b1, b2, a1, a2) = HighPass.c
+      var out = x
+      for i in x.indices {
+        let y = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2 = x1; x1 = x[i]; y2 = y1; y1 = y; out[i] = y
+      }
+      return out
+    }
+  }
+  /// The whole recording with the hum taken off and each moment's speech brought to about -20 dBFS.
+  /// Bare room noise is never lifted to the level of speech.
+  static func even(_ raw: [Float]) -> [Float] {
+    var hp = HighPass()
+    var x = hp.run(raw)
+    let n = x.count / 320
+    guard n > 50 else { return x }
+    var r = [Float](repeating: 0, count: n)
+    for i in 0..<n { var s: Float = 0; for k in (i * 320)..<((i + 1) * 320) { s += x[k] * x[k] }; r[i] = sqrt(s / 320 + 1e-12) }
+    let floor = max(1e-5, r.sorted()[n / 10]) * 2.2
+    let half = 30                                              // 0.6 s each side
+    var g = [Float](repeating: 0, count: n)
+    for i in 0..<n {
+      let w = r[max(0, i - half)...min(n - 1, i + half)].sorted()
+      g[i] = log(min(30, 0.1 / max(floor, w[Int(Double(w.count - 1) * 0.85)])))
+    }
+    var sum = [Float](repeating: 0, count: n + 1)
+    for i in 0..<n { sum[i + 1] = sum[i] + g[i] }
+    let m = (0..<n).map { i -> Float in let a = max(0, i - 12), b = min(n, i + 13); return exp((sum[b] - sum[a]) / Float(b - a)) }
+    for i in x.indices {
+      let p = max(0, min(Float(n - 1), (Float(i) - 160) / 320)), k = Int(p), f = p - Float(k)
+      let y = x[i] * (m[k] * (1 - f) + m[min(n - 1, k + 1)] * f)
+      x[i] = abs(y) <= 0.8 ? y : (y > 0 ? 1 : -1) * (0.8 + 0.2 * tanh((abs(y) - 0.8) / 0.2))
+    }
+    return x
+  }
+  static func save(_ x: [Float], _ path: String) -> Bool {
+    let set: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false]
+    let fmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+    guard let f = try? AVAudioFile(forWriting: URL(fileURLWithPath: path), settings: set, commonFormat: .pcmFormatFloat32, interleaved: false) else { return false }
+    var i = 0
+    while i < x.count {
+      let n = min(960_000, x.count - i)
+      guard let b = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(n)) else { return false }
+      b.frameLength = AVAudioFrameCount(n)
+      x.withUnsafeBufferPointer { b.floatChannelData![0].update(from: $0.baseAddress! + i, count: n) }
+      do { try f.write(from: b) } catch { return false }
+      i += n
+    }
+    return true
+  }
+}
+
 /// Speech to words, with the two fixes real meetings needed: quiet speech is brought up to a normal
 /// level, and languages nobody here speaks (Japanese, Korean) are heard again as Cantonese.
 final class Ear: @unchecked Sendable {
@@ -491,7 +554,8 @@ final class AutoTranscriber {
   var seen = 0                // samples fed so far
   var speechMs = 0.0
   var silenceMs = 0.0
-  var noise: Float = 0.004
+  var noise: Float = 0.002
+  var hum = Quiet.HighPass()
   var lastPartialAt = 0
   var preroll: [Float] = []   // the last 0.5 s before speech starts, so first syllables are kept
   var busy = false
@@ -537,11 +601,11 @@ final class AutoTranscriber {
     let n = x.count
     seen += n
     var s: Float = 0
-    for v in x { s += v * v }
+    for v in hum.run(x) { s += v * v }
     let rms = sqrt(s / Float(max(1, n)))
     let ms = Double(n) / 16.0
-    // more sensitive than before, so quiet or distant speakers are caught
-    let speaking = rms > max(0.0035, noise * 2.5)
+    // judged without the room's hum, so quiet or distant speakers are caught
+    let speaking = rms > max(0.002, noise * 2.5)
     if !speaking { noise = noise * 0.98 + rms * 0.02 }
     if buf.isEmpty && !speaking {                            // wait for speech, keeping a short pre-roll
       preroll += x
@@ -943,6 +1007,8 @@ func wordsIn(_ w: [Word], _ a: Double, _ b: Double) -> [Word] {
   while lo < w.count && (w[lo].a + w[lo].b) / 2 < b { out.append(w[lo]); lo += 1 }
   return out
 }
+/// How much a hearing is worth: every character counts by how sure the engine was of it.
+func worth(_ w: [Word]) -> Double { w.reduce(0) { $0 + ($1.conf - 0.35) * Double($1.text.count) } }
 func joined(_ w: [Word]) -> (String, Double) {
   let n = w.reduce(0.0) { $0 + Double($1.text.count) }
   return (w.map { $0.text }.joined().trimmingCharacters(in: .whitespacesAndNewlines), n == 0 ? 0 : w.reduce(0.0) { $0 + $1.conf * Double($1.text.count) } / n)
@@ -1029,9 +1095,15 @@ func runFinalPass(base: String) async {
     let heardAnything = stride(from: 0, to: audio.count - 16_000, by: 16_000 * 5).contains { Scribe.rms(Array(audio[$0..<($0 + 16_000)])) > 0.0005 }
     if !heardAnything { done += size; continue }
     // 3. two whole-recording passes by Apple's engine: Cantonese and Mandarin
+    // Cantonese is heard twice: as recorded, and with quiet voices brought up. Each turn keeps the better one.
+    let evenPath = "\(base)-\(src)-even.wav"
+    let evened = Quiet.save(Quiet.even(audio), evenPath)
+    if !evened { emit("status", "final pass: quiet voices could not be brought up") }
     async let hkP = appleHear(path, "zh_HK")
     async let twP = appleHear(path, "zh_TW")
     let (hk, tw) = (await hkP, await twP)
+    let hkEven = evened ? await appleHear(evenPath, "zh_HK") : []
+    try? FileManager.default.removeItem(atPath: evenPath)
     // Speaker separation leaves holes where it heard no clear voice, and people were often talking there.
     // Close the short ones between two turns; make each long one a turn of its own, speaker unknown.
     let whole = Double(audio.count) / 16_000
@@ -1053,19 +1125,22 @@ func runFinalPass(base: String) async {
       edge[i - 1].1 = max(edge[i - 1].0, mid); edge[i].0 = max(edge[i - 1].1, mid)
     }
     label["?"] = "?"
-    var wordsUsed = 0
+    var wordsUsed = 0, liftedTurns = 0
     // 4. each turn: the first engine names the language (and keeps English); Apple's supplies the Chinese
     for (k, t) in turns.enumerated() {
       let a = max(0, Int((t.1 - 0.25) * 16_000))
       let b = min(audio.count, Int((t.2 + 0.25) * 16_000))
-      if b - a < 6_400 && wordsIn(hk, edge[k].0, edge[k].1).isEmpty { continue }
+      let plain = wordsIn(hk, edge[k].0, edge[k].1), lifted = wordsIn(hkEven, edge[k].0, edge[k].1)
+      let better = worth(lifted) > worth(plain)
+      let hw = better ? lifted : plain, other = joined(better ? plain : lifted).0
+      if b - a < 6_400 && hw.isEmpty { continue }
       do {
         let r = (b - a < 6_400 ? nil : models?.hear(Array(audio[a..<b]))) ?? Heard(text: "", language: "yue")
         var lang = r.language ?? ""
         var text = AutoTranscriber.traditional(r.text, r.language).trimmingCharacters(in: .whitespacesAndNewlines)
         let first = text
-        let hw = wordsIn(hk, edge[k].0, edge[k].1)
-        wordsUsed += hw.count
+        wordsUsed += plain.count
+        if better { liftedTurns += 1 }
         let h = joined(hw), w = joined(wordsIn(tw, edge[k].0, edge[k].1))
         let english = lang == "en" && text.split(separator: " ").count >= 3
         if !english {
@@ -1078,6 +1153,7 @@ func runFinalPass(base: String) async {
           // what the other engines made of the same turn: the cross-check compares them (crosscheck.py)
           if !first.isEmpty && first != text { o["first"] = first }
           if h.0 != text && !h.0.isEmpty { o["hk"] = h.0 }
+          if !other.isEmpty && other != h.0 && other != text { o["hk2"] = other }
           if w.0 != text && !w.0.isEmpty { o["tw"] = AutoTranscriber.traditional(w.0, "yue") }
           emitObj(o)
         }
@@ -1085,7 +1161,7 @@ func runFinalPass(base: String) async {
       let p = (Double(done) + Double(size) * Double(k + 1) / Double(max(1, turns.count))) / Double(max(1, total))
       emitObj(["type": "progress", "stage": "transcribing", "p": min(1, p)])
     }
-    emitObj(["type": "words", "src": src, "heard": hk.count, "placed": wordsUsed])
+    emitObj(["type": "words", "src": src, "heard": hk.count, "placed": wordsUsed, "lifted": liftedTurns])
     done += size
   }
   emitObj(["type": "done"])
@@ -1149,6 +1225,11 @@ if args.contains("--bench"), let path = argValue("--bench") {
     exit(0)
   }
   RunLoop.main.run()
+}
+// test mode: bring up the quiet voices of a recording and save the result
+if args.contains("--even"), let from = argValue("--even"), let to = argValue("--to") {
+  guard let x = readTrack(from) else { exit(1) }
+  exit(Quiet.save(Quiet.even(x), to) ? 0 : 1)
 }
 if args.contains("--final"), let base = argValue("--final") {
   Task { await runFinalPass(base: base); exit(0) }

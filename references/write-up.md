@@ -21,7 +21,9 @@ The engines write down sounds. In Cantonese especially, the words they choose ar
 **b. Repair.** Go through the repair parts (`<work>/<name> parts/part 01.txt` and on) in order. Each turn (`#`) is followed by what the other engines heard at that moment. Write each repaired part into the transcript before opening the next.
 
 - For each turn ask: given what was said around it, who is speaking and what the meeting is about, what sentence sounds like this **and** makes sense? Compare the engines' versions: one often caught the word another missed. A `differs` line lists only the words where an engine disagrees with the main text (main→other); the wrong word is usually among them.
-- Sure from the sound and the sense: write it plainly. Likely but not certain: put only the uncertain words in *[italic brackets]*. No sensible reading: write [unclear]. Never leave nonsense words standing, and never invent a point to cover them.
+- Sure from the sound and the sense: write it plainly. Likely but not certain: put only the uncertain words in *[italic brackets]*, with what was heard if it differs: *[consolidate? heard: consor]*. No sensible reading: write [unclear]. Never leave nonsense words standing, and never invent a point to cover them.
+- Trust the sound first. If what an engine wrote is a real word that can make sense here, keep it, even if another word is more usual. Do not drop a short phrase that only one engine caught when it fits.
+- A question and its answer come from different people, and so do short interruptions. When the sense shows two people inside one turn, split it.
 - Keep each speaker's own language and words, in order, with every point, figure, name, condition and "no". Do not summarise, translate or turn spoken Cantonese into written Chinese. Drop only stutters, false starts and empty repeats.
 - Add punctuation. Join broken pieces of one sentence by one speaker into one turn, and start a new turn at least every minute or so.
 - Work every `⟦ ⟧` in: keep a `⟦+⟧` that makes sense, drop one that is only noise, and leave none in the finished file.
@@ -47,3 +49,11 @@ Put [mm:ss] after each fact. Keep apart what was said, what is on a document, an
 ## 3. Tell the user
 
 In a few lines: where the two files are, the most important follow-up, and up to three numbers, dates or names that were not heard clearly, with their times, for them to confirm. Then ask who any unnamed main speakers are.
+
+## 4. Keep the correction log
+
+So that the same mistakes can be fixed at the source, log the 5 to 15 mishearings that mattered most, and every correction the user makes later (after fixing both files):
+
+`scribe.sh correct --meeting "<name>" --at mm:ss --heard "…" --meant "…" --why <cause> --by context` (use `--by user` when the user said so)
+
+Causes: sound (a similar-sounding word), missed, negation, number, name, english, speaker, invented. `scribe.sh corrections` shows what goes wrong most and which wrong words came back in a second meeting; offer to add those to the word list if the wrong form is never a real word. The log stays on this Mac.

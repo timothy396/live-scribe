@@ -87,7 +87,7 @@ def check(final,live,whisper,terms):
     L=[dict(e,add=[]) for e in final if e.get('type')=='line']; L.sort(key=lambda e:e['start']); n=dict(turns=len(L),restored=0,differ=0,live=0,whisper=0)
     for e in L:
         seen=[]
-        for k in ('first','hk','tw'):
+        for k in ('first','hk','hk2','tw'):
             if not e.get(k): continue
             # the two Chinese passes write differently from each other: their wording counts only when much longer
             more=k!='first' and content(e[k])>=max(content(e['text'])+10,1.45*content(e['text'])) and not loop(e[k])
